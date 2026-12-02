@@ -12,28 +12,28 @@ OUTPUTS = CHAPTER_DIR / "outputs"
 OUTPUTS.mkdir(parents=True, exist_ok=True)
 
 # --------------------------------------------------------------------------
-# 1) Tabulated data (roughly from NIST or standard references) near 20-25K
+# 1) Saturation properties of (para)hydrogen from CoolProp
+#    Liquid hydrogen is stored as parahydrogen. Properties are tabulated on a
+#    fine grid between 18 K and 30 K (critical point: 32.9 K) and interpolated.
 # --------------------------------------------------------------------------
-T_data = np.array([20.3, 21.0, 22.0, 23.0, 24.0, 25.0])  # K
-P_data = np.array([1.0135e5, 1.40e5, 2.10e5, 3.00e5, 4.30e5, 6.20e5])  # Pa
-rhoL_data = np.array([70.8, 70.2, 69.3, 68.5, 67.7, 66.8])   # kg/m^3
-rhoV_data = np.array([0.084, 0.105, 0.135, 0.165, 0.198, 0.234])  # kg/m^3
-uL_data = np.array([1.5, 6.0, 16.0, 28.0, 42.0, 58.0])      # kJ/kg (internal energy)
-uV_data = np.array([448.0, 452.0, 460.0, 469.0, 478.0, 488.0]) # kJ/kg
+from CoolProp.CoolProp import PropsSI
 
-# Convert internal energy from kJ/kg -> J/kg
-uL_data *= 1e3  
-uV_data *= 1e3  
+FLUID = "ParaHydrogen"
+T_data = np.linspace(18.0, 30.0, 121)                                   # K
+P_data    = np.array([PropsSI("P", "T", T, "Q", 0, FLUID) for T in T_data])  # Pa
+rhoL_data = np.array([PropsSI("D", "T", T, "Q", 0, FLUID) for T in T_data])  # kg/m^3
+rhoV_data = np.array([PropsSI("D", "T", T, "Q", 1, FLUID) for T in T_data])  # kg/m^3
+uL_data   = np.array([PropsSI("U", "T", T, "Q", 0, FLUID) for T in T_data])  # J/kg
+uV_data   = np.array([PropsSI("U", "T", T, "Q", 1, FLUID) for T in T_data])  # J/kg
 
 # --------------------------------------------------------------------------
-# 2) Build interpolators (cubic or linear) - "extrapolate" for T out of range
-#    In real code, you might want bounded checks or bigger data sets.
+# 2) Build interpolators. Outside 18-30 K the model is not valid.
 # --------------------------------------------------------------------------
-p_sat_interp  = interp1d(T_data, P_data,   kind='cubic', fill_value='extrapolate')
-rhoL_interp   = interp1d(T_data, rhoL_data,kind='cubic', fill_value='extrapolate')
-rhoV_interp   = interp1d(T_data, rhoV_data,kind='cubic', fill_value='extrapolate')
-uL_interp     = interp1d(T_data, uL_data,  kind='cubic', fill_value='extrapolate')
-uV_interp     = interp1d(T_data, uV_data,  kind='cubic', fill_value='extrapolate')
+p_sat_interp  = interp1d(T_data, P_data,   kind='cubic')
+rhoL_interp   = interp1d(T_data, rhoL_data,kind='cubic')
+rhoV_interp   = interp1d(T_data, rhoV_data,kind='cubic')
+uL_interp     = interp1d(T_data, uL_data,  kind='cubic')
+uV_interp     = interp1d(T_data, uV_data,  kind='cubic')
 
 # --------------------------------------------------------------------------
 # 3) Global parameters and utility
@@ -63,7 +63,7 @@ def consistent_Mvap_init(T0):
     using a simple 1D root finder or manual approach.
     We'll do a naive bisection from Mvap=0..M_total.
     """
-    # If T0 is out of table range, we proceed but might be extrapolating.
+    # T0 must lie inside the tabulated range (18-30 K).
     f = lambda x: volume_constraint(T0, x)
     low, high = 0.0, M_total
     f_low, f_high = f(low), f(high)
@@ -95,9 +95,8 @@ def two_phase_odes(t, y, Q_leak):
     # If T is out of range, we do a clamp or proceed with caution:
     # (In real code, you might do a conditional check: if T> Tcrit => single-phase logic.)
     if T < T_min_valid or T > T_max_valid:
-        # We'll just extrapolate (dangerous!). 
-        # Ideally, you'd raise an exception or switch model.
-        pass
+        raise ValueError(f"T = {T:.2f} K is outside the tabulated range "
+                         f"{T_min_valid}-{T_max_valid} K")
 
     # Saturation properties
     p_sat = p_sat_interp(T)
@@ -155,7 +154,7 @@ def solve_two_phase(Q_leak=1.3, T0=20.3, tmax=4*3600, n_steps=100):
     """
     # 1) Find consistent Mvap(0)
     Mvap0 = consistent_Mvap_init(T0)
-    print(f"[INFO] Using T0={T0}K => Mvap0={Mvap0:g} kg is consistent with volume=5.1 m^3")
+    print(f"[INFO] Using T0={T0}K => Mvap0={Mvap0:g} kg is consistent with volume={V_tank} m^3")
 
     # 2) Solve ODE
     y0 = [T0, Mvap0]
@@ -181,7 +180,7 @@ def plot_saturation_curve_and_solution(
     Parameters
     ----------
     T_data : array-like
-        1D array of temperature values [K] from your tabulated or NIST data.
+        1D array of temperature values [K] of the saturation curve.
     p_data : array-like
         1D array of corresponding saturation pressures [Pa] from the table.
     T_sol : array-like
@@ -197,7 +196,7 @@ def plot_saturation_curve_and_solution(
     fig, ax = plt.subplots(figsize=(7,5))
     
     # Plot the saturation data
-    ax.plot(T_data, p_data, 'ko--', label='Saturation data (table)')
+    ax.plot(T_data, p_data, 'k-', label='Saturation curve (CoolProp, parahydrogen)')
     
     # Plot the solution in the same T range
     ax.plot(T_sol, p_sol, 'r.-', label='ODE solution')
