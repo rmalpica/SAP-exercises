@@ -3,7 +3,7 @@
 
 🧪 **Scripts** (folder `chapters/600_hydrogen_combustion/scripts`)
 
-- [`h2_pv_diagram.py`](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/600_hydrogen_combustion/scripts/h2_pv_diagram.py): saturation dome of parahydrogen in the p–v plane
+- [`h2_pv_diagram.py`](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/600_hydrogen_combustion/scripts/h2_pv_diagram.py): phase diagrams of parahydrogen in the p–T and p–v planes
 - [`h2_tank_insulation.py`](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/600_hydrogen_combustion/scripts/h2_tank_insulation.py): insulation thickness for a boil-off target
 - [`h2_tank.py`](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/600_hydrogen_combustion/scripts/h2_tank.py): dormancy of a sealed tank (homogeneous model)
 - [`lh2_heat_sink.py`](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/600_hydrogen_combustion/scripts/lh2_heat_sink.py): liquid hydrogen as a heat sink
@@ -65,7 +65,10 @@ A liquid hydrogen tank contains saturated liquid and vapor. Heat leaks in contin
 ## What the scripts do
 
 ### `h2_pv_diagram.py`
-Plots the saturation dome, some isotherms, the critical point, and the isochores of sealed tanks filled at 1.2 bar with 30 %, 90 % and 98 % of liquid.
+Plots two figures:
+
+- the **p–T diagram**: melting and vaporization curves, triple point, normal boiling point, critical point, and the regions of subcooled (compressed) liquid, superheated vapor and supercritical fluid;
+- the **p–v diagram**: saturation dome, some isotherms, the critical point, and the isochores of sealed tanks filled at 1.2 bar with 30 %, 90 % and 98 % of liquid.
 
 ### `h2_tank_insulation.py`
 For spherical tanks of 1 to 1000 m³, full of liquid hydrogen, computes the heat leak that gives a boil-off of 0.1 %/h and the insulation thickness required with foam ($k$ = 0.01–0.02 W/(m K)) and with multilayer insulation under vacuum ($k$ = 3·10⁻⁵–10⁻⁴ W/(m K)), using steady conduction through a spherical shell.
@@ -84,7 +87,8 @@ Computes the enthalpy needed to bring parahydrogen from saturated liquid to gas 
 
 ## Guided questions
 
-### 1) The saturation dome
+### 1) Phase diagrams and the saturation dome
+- Hydrogen at 3 bar and 20 K: is it a subcooled liquid, a saturated liquid or a superheated vapor? By how many kelvin can it be heated before it boils?
 - Using the lever rule, compute the vapor volume fraction for a vapor quality of 1 % at 20.27 K. Why is it so large?
 - In the playground, set 20.27 K and move from the liquid to the vapor preset. What happens to the pressure inside the dome? And outside?
 
