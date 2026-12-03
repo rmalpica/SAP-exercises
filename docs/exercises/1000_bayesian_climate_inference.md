@@ -27,6 +27,14 @@ described in the notes.
 
 [Historical CH₄ data](https://github.com/rmalpica/SAP-exercises/blob/main/chapters/1000_UQ/data/ch4_data.csv)
 
+Sources (identified by matching the values with the NOAA files):
+
+- temperature: NOAA NCEI, NOAAGlobalTemp v6.0, global land and ocean annual anomaly relative to 1901–2000 ([NOAAGlobalTemp](https://www.ncei.noaa.gov/products/land-based-station/noaa-global-temp));
+- CO₂: NOAA GML, globally averaged marine-surface CO₂, **December monthly mean** of each year (not the annual mean) ([gl_data](https://gml.noaa.gov/ccgg/trends/gl_data.html));
+- CH₄: NOAA GML, globally averaged annual mean ([trends_ch4](https://gml.noaa.gov/ccgg/trends_ch4/)).
+
+The script calibrates on 1984–2022 (`np.arange(1984, 2023)` excludes 2023).
+
 These datasets correspond to those shown in the lecture notes (e.g. figures of historical data and posterior predictive checks).
 
 ---
@@ -90,12 +98,19 @@ The script follows exactly the steps described in the lecture notes:
 6. **Posterior predictive uncertainty**
 
     - Forward propagation of posterior samples
-    - Probabilistic future projections under different emission scenarios
+    - Probabilistic future projections under two emission scenarios: business as usual
+      and a mitigation scenario (`scenario='paris'`, labeled "net-zero" in the notes).
+      With the calibrated rates, the mitigation scenario halves fossil emissions
+      abruptly in 2024 and then keeps them almost constant: it is **not** a net-zero
+      pathway (see the notes, section 10.14).
 
 7. **Global sensitivity analysis**
 
-    - Time-dependent Sobol-style variance contributions
-    - Time-integrated parameter importance
+    - Time-dependent parameter importance over the **historical** period (1984–2024,
+      business-as-usual run), computed as a linear, correlation-based approximation of
+      first-order Sobol' indices: Cov(θᵢ, T)² / Var(θᵢ), normalized by the sum over
+      parameters
+    - Time-averaged parameter importance
 
 ---
 
@@ -181,9 +196,10 @@ Relate your answer to feedback mechanisms discussed in the notes.
 
 ### 6) Time-dependent sensitivity
 
-- Which parameters dominate uncertainty in the early historical period?
-- Which parameters dominate long-term projections?
+- Which parameters dominate uncertainty in the early historical period, and which in the most recent years?
 - Why does parameter importance change with time?
+- The script's indices are a linear approximation computed on correlated posterior samples.
+  Why can they differ from true first-order Sobol' indices?
 
 Use the time-resolved variance contribution results to justify your answer.
 
@@ -241,7 +257,7 @@ Using the sensitivity-analysis outputs:
 
 - identify the most important parameters by **time-integrated contribution**,
 - identify at least one parameter whose importance changes with time,
-- explain what this implies for long-term projections.
+- (optional) repeat the analysis on the projection period (2024–2061) and compare.
 
 Write **8–12 lines**.
 
@@ -272,7 +288,9 @@ This exercise shows that:
 
 - good agreement with historical data does **not** imply predictive certainty;
 - uncertainty redistributes across parameters and time horizons;
-- long-term projections are dominated by feedback-driven uncertainty.
+- a model that fits the past well can extrapolate poorly: in the mitigation scenario
+  the reduced model brings CO₂ down to about 290 ppm by 2060, a feature of its
+  simplified sinks rather than a prediction.
 
 Replacing single trajectories with **probability distributions**
 is essential for responsible engineering analysis and decision-making.

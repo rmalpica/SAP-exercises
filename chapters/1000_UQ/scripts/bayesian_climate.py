@@ -77,11 +77,13 @@ def climate_model(t, y, params, scenario='bau'):
         Pf = pf0 * np.exp(+kf * t)
         Pd = pd0 * np.exp(-kd * t)
     elif scenario == 'paris':
-        # (2) Paris Agreement: Net-Zero by 2050 (around t=30)
+        # (2) Mitigation scenario: logistic decline centered at t=70 (2054).
+        #     With k_f ~ 1e-2 /yr emissions drop to ~p_f0/2 and then plateau:
+        #     this is NOT a net-zero pathway (see lecture notes, section 10.14).
         Pf = pf0 /(1 + np.exp(+kf * (t - 70)))
         Pd = pd0 /(1 + np.exp(-kd * (t - 70)))
     elif scenario == 'strong':
-        # (3) Strong Climate Action (with Carbon Capture after t=30)
+        # (3) Strong Climate Action (with Carbon Capture after t=70, i.e. 2054)
         Pf = pf0 / (1 + np.exp(+kf * (t - 70))) if t < 70 else -0.5  # Carbon Capture
         Pd = pd0 / (1 + np.exp(-kd * (t - 70))) if t > 70 else 0.0
 
@@ -268,7 +270,7 @@ if __name__ == "__main__":
     # (A) Load or define your historical data arrays
     year_histo_start = 1984
     year_histo_end   = 2023
-    t_data = np.arange(year_histo_start, year_histo_end, 1)  # years from 1984 to 2023
+    t_data = np.arange(year_histo_start, year_histo_end, 1)  # years from 1984 to 2022 (end excluded)
     print("t_data type", type(t_data))  # Should be <class 'numpy.ndarray'>    print(T_data)
 
    # Load the CO2 CSV file ----------------
