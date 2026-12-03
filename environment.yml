@@ -12,6 +12,7 @@ dependencies:
 
   # Modeling & simulation
   - cantera
+  - coolprop
   - simpy
   - emcee
 
