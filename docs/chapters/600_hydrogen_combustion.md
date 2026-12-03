@@ -22,31 +22,31 @@ Equilibrium and simplified (“main products only”) calculations to compare fl
 
 ---
 
-### 600.2 — Aircraft range with alternative fuels (Breguet analysis)
-Baseline and alternative-fuel range predictions using the Breguet equation.
-
-➡️ [Exercise page →](../exercises/600_aircraft_range.md)
-
----
-
-### 600.3 — Turbofan performance: hydrogen vs kerosene
+### 600.2 — Turbofan performance: hydrogen vs kerosene
 Comparison of turbofan cycle performance using different fuels.
 
 ➡️ [Exercise page →](../exercises/600_turbofan_performance.md)
 
 ---
 
-### 600.4 — Turbofan design trade-offs (Pareto / multi-objective)
+### 600.3 — Turbofan design trade-offs (Pareto / multi-objective)
 Multi-objective exploration of turbofan design space for H₂ vs kerosene.
 
 ➡️ [Exercise page →](../exercises/600_turbofan_pareto.md)
 
 ---
 
-### 600.5 — Hydrogen tank thermodynamics
-Time evolution of hydrogen tank state variables under realistic operating assumptions.
+### 600.4 — Liquid hydrogen tank thermodynamics
+Saturation dome in the p–v plane, insulation sized for a boil-off target, dormancy of a sealed tank, and liquid hydrogen as a heat sink.
 
-➡️ [Exercise page →](../exercises/600_h2_tank.md)
+➡️ [Exercise page →](../exercises/600_h2_tank.md) · 🧭 [Hydrogen phase playground →](../tools/h2_phase_playground.html)
+
+---
+
+### 600.5 — Aircraft range with alternative fuels (Breguet analysis)
+Baseline and alternative-fuel range predictions using the Breguet equation.
+
+➡️ [Exercise page →](../exercises/600_aircraft_range.md)
 
 ---
 

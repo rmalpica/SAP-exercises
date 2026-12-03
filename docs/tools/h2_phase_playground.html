@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydrogen phase playground</title>
+<style>
+  :root { color-scheme: light; --background: #fff; --foreground: #172d3d;
+    --muted-foreground: #496171; --border: #d8e3eb; font-family: system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--foreground); background: var(--background); }
+  main { width: min(1080px, 100% - 32px); margin: 30px auto; }
+  h1 { margin: 0 0 20px; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.1; }
+  .btn { font: inherit; color: #126581; background: #fff; border: 1px solid #aac4d1;
+    border-radius: 7px; padding: 7px 9px; cursor: pointer; }
+  .btn:hover { background: #e9f4f7; }
+  .form-range { display: block; margin: 0; min-height: 32px; accent-color: #126581; }
+  .cursor-interaction { cursor: ns-resize; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="../exercises/600_h2_tank/">&larr; Back to exercise 600.4</a></p>
+<h1>Hydrogen phase playground: the saturation dome</h1>
+<div id="hydrogen-phase-playground">
+<style>
+#hydrogen-phase-playground{--blue:var(--viz-series-1,#126581);--orange:var(--viz-series-2,#a6431f);--purple:var(--viz-series-3,#644592);--ink:var(--foreground,#172d3d);--muted:var(--muted-foreground,#496171);--line:var(--border,#d8e3eb);color:var(--ink);font:inherit}
+#hydrogen-phase-playground .layout{display:grid;grid-template-columns:minmax(204px,242px) minmax(0,1fr);gap:18px}
+#hydrogen-phase-playground .controls,#hydrogen-phase-playground .plots{display:grid;align-content:start;gap:12px;min-width:0}
+#hydrogen-phase-playground label{display:flex;justify-content:space-between;gap:6px}
+#hydrogen-phase-playground output,#hydrogen-phase-playground dd{font-variant-numeric:tabular-nums}
+#hydrogen-phase-playground output{font-weight:600}
+#hydrogen-phase-playground figure{margin:0;min-width:0}
+#hydrogen-phase-playground h3{margin:0 0 4px}
+#hydrogen-phase-playground canvas{display:block;width:100%;height:270px}
+#hydrogen-phase-playground canvas[data-plot="pt"]{height:198px}
+#hydrogen-phase-playground small,#hydrogen-phase-playground figcaption{color:var(--muted);font-size:.84em;line-height:1.35}
+#hydrogen-phase-playground .presets{display:flex;flex-wrap:wrap;gap:6px}
+#hydrogen-phase-playground .cylinder{display:block;width:130px;height:142px;margin:auto}
+#hydrogen-phase-playground [data-role="piston"]{touch-action:none}
+#hydrogen-phase-playground [data-role="phase"]{margin:0;font-weight:600}
+#hydrogen-phase-playground dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#hydrogen-phase-playground dt{color:var(--muted);font-size:.82em}
+#hydrogen-phase-playground dd{margin:2px 0 0}
+#hydrogen-phase-playground .keys{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:.82em;margin-bottom:3px}
+#hydrogen-phase-playground .keys span::before{display:inline-block;width:15px;content:"";border-top:2px solid var(--key);margin-right:5px;vertical-align:.2em}
+#hydrogen-phase-playground .keys .dashed::before{border-top-style:dashed}
+#hydrogen-phase-playground footer{margin-top:10px}
+@media(max-width:590px){#hydrogen-phase-playground .layout{grid-template-columns:1fr}}
+</style>
+<div class="layout">
+  <section class="controls" aria-label="Parahydrogen controls">
+    <div><label for="h2-temperature">Temperature <output data-role="temperature-value"></output></label>
+      <input class="form-range" id="h2-temperature" data-role="temperature" type="range" min="14" max="42" step=".01" value="20.27" style="width:100%">
+    </div>
+    <div><label for="h2-volume">Total volume <output data-role="volume-value"></output></label>
+      <input class="form-range" id="h2-volume" data-role="volume" type="range" min="0" max="10000" step="1" value="0" style="width:100%">
+    </div>
+    <div><label for="h2-mass">Total mass <output data-role="mass-value"></output></label>
+      <input class="form-range" id="h2-mass" data-role="mass" type="range" min="0" max="10000" step="1" value="0" style="width:100%">
+    </div>
+    <div class="presets" aria-label="Examples at 20.27 K">
+      <button class="btn" type="button" data-liters="13.5">Liquid</button>
+      <button class="btn" type="button" data-liters="25">Mixture</button>
+      <button class="btn" type="button" data-liters="1100">Vapor</button>
+    </div>
+    <div>
+      <svg data-role="cylinder" class="cylinder" viewBox="0 0 130 142" role="img" aria-label="Cylinder with piston. The volume can also be set with the slider.">
+        <path d="M19 6V131H111V6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <rect data-role="upper" x="20" width="90"/>
+        <rect data-role="lower" x="20" width="90" style="fill:var(--blue)"/>
+        <g class="cursor-interaction" data-role="piston">
+          <rect x="60" y="-19" width="10" height="20" rx="2" fill="currentColor"/>
+          <rect x="17" y="-6" width="96" height="8" rx="2" fill="currentColor"/>
+          <rect x="14" y="-22" width="102" height="44" fill="transparent"/>
+        </g>
+      </svg>
+      <small>Drag the piston to change the volume. The heights of the phases show their volume fractions.</small>
+    </div>
+    <p data-role="phase" role="status"></p>
+    <dl>
+      <div><dt>Absolute pressure</dt><dd data-role="pressure"></dd></div>
+      <div><dt>Specific volume</dt><dd data-role="specific-volume"></dd></div>
+      <div><dt>Overall density</dt><dd data-role="density"></dd></div>
+      <div><dt data-role="z-label">Compressibility factor Z</dt><dd data-role="z-value"></dd></div>
+      <div><dt>Vapor quality (mass fraction)</dt><dd data-role="quality"></dd></div>
+      <div><dt>Vapor volume fraction</dt><dd data-role="gas-volume"></dd></div>
+    </dl>
+  </section>
+  <div class="plots">
+    <figure>
+      <h3>Saturation dome in the p–v plane</h3>
+      <div class="keys"><span style="--key:var(--blue)">Saturation</span><span class="dashed" style="--key:var(--muted)">Isotherms</span><span style="--key:var(--orange)">Current isotherm</span><span class="dashed" style="--key:var(--purple)">Current isochore</span></div>
+      <canvas data-plot="pv" role="img" aria-label="Saturation dome, isotherms and isochore in the pressure-specific volume plane"></canvas>
+      <figcaption>Saturated liquid on the left, saturated vapor on the right.</figcaption>
+    </figure>
+    <figure>
+      <h3>Projection on the p–T plane</h3>
+      <div class="keys"><span style="--key:var(--blue)">Saturation</span><span class="dashed" style="--key:var(--purple)">Isochore projection</span></div>
+      <canvas data-plot="pt" role="img" aria-label="Saturation curve and isochore projection"></canvas>
+      <figcaption>The two-phase part of the isochore lies on the saturation curve.</figcaption>
+    </figure>
+  </div>
+</div>
+<footer><small>Parahydrogen in equilibrium. <a href="https://doi.org/10.1063/1.3160306">Equation of state of Leachman et al. (2009)</a>.</small></footer>
+</div>
+<script>
+(() => {
+  "use strict";
+  const root = document.getElementById("hydrogen-phase-playground");
+  if (!root || root.dataset.ready) return;
+  root.dataset.ready = "true";
+  const get = role => root.querySelector('[data-role="' + role + '"]');
+  const temperature = get("temperature"), volume = get("volume"), mass = get("mass");
+  const cylinder = get("cylinder"), piston = get("piston");
+  const pv = root.querySelector('[data-plot="pv"]'), pt = root.querySelector('[data-plot="pt"]');
+
+  // Leachman et al. (2009), equation 32 and tables 5–7.
+  const M = .00201588, R = 8.314472 / M, reducingDensity = 15538 * M;
+  const criticalT = 32.937855, criticalDensity = 31.315436;
+  const terms = [
+    [-7.33375,.6855,1],[.01,1,4],[2.60375,1,1],[4.66279,.489,1],
+    [.682390,.774,2],[-1.47078,1.133,2],[.135801,1.386,3],
+    [-1.05327,1.619,1,1],[.328239,1.162,3,1],
+    [-.0577833,3.96,2,0,-1.7437,-.194,.8048,1.5487],
+    [.0449743,5.276,1,0,-.5516,-.2019,1.5248,.1785],
+    [.0703464,.99,3,0,-.0634,-.0301,.6648,1.28],
+    [-.0401766,6.791,1,0,-2.1341,-.2383,.6832,.6319],
+    [.119510,3.19,1,0,-1.777,-.3253,1.493,1.7104]
+  ];
+
+  function eos(T, rho) {
+    const delta = rho / reducingDensity, tau = 32.938 / T;
+    let residual = 0, z = 1, derivative = 0;
+    for (const [n,t,d,damping,eta,beta,gamma,center] of terms) {
+      let term = n * delta ** d * tau ** t, slope = d, curvature = 0;
+      if (eta !== undefined) {
+        term *= Math.exp(eta * (delta-center) ** 2 + beta * (tau-gamma) ** 2);
+        slope += 2 * eta * delta * (delta-center);
+        curvature = 2 * eta * delta * (2*delta-center);
+      } else if (damping) {
+        const power = delta ** damping;
+        term *= Math.exp(-power);
+        slope -= damping * power;
+        curvature = -(damping ** 2) * power;
+      }
+      residual += term;
+      z += term * slope;
+      derivative += term * (slope*slope + curvature);
+    }
+    return {p:rho*R*T*z/1e5, mu:Math.log(delta)+residual+z, slope:z+derivative};
+  }
+
+  const criticalP = eos(criticalT,criticalDensity).p;
+  const triple = 13.80331;
+  const seeds = [
+    [triple,76.977069,.12555047],[14,76.819,.13878],[16,75.133,.33766],
+    [18,73.252,.688],[20,71.135,1.244],[22,68.743,2.0708],[24,66.010,3.2546],
+    [26,62.827,4.9236],[28,58.980,7.2998],[30,53.976,10.871],[31,50.626,13.508],
+    [32,45.901,17.492],[32.9,35.013104,27.63915],[criticalT,criticalDensity,criticalDensity]
+  ];
+
+  function saturation(T) {
+    if (T >= criticalT) return null;
+    const next = seeds.findIndex(row => row[0] > T);
+    const a = seeds[next-1], b = seeds[next];
+    const f = (T-a[0])/(b[0]-a[0]);
+    let liquid = a[1]+f*(b[1]-a[1]), vapor = a[2]+f*(b[2]-a[2]);
+    if (T > 32.9) {
+      const gap = Math.sqrt((criticalT-T)/(criticalT-32.9));
+      liquid = criticalDensity+3.697668*gap;
+      vapor = criticalDensity-3.6762865*gap;
+    }
+    for (let i=0; i<24; i++) {
+      const L = eos(T,liquid), G = eos(T,vapor);
+      const dp = (L.p-G.p)/(R*T/1e5), dm = L.mu-G.mu;
+      if (Math.abs(dp)<1e-10 && Math.abs(dm)<1e-11) {
+        return {p:(L.p+G.p)/2, l:1/liquid, g:1/vapor};
+      }
+      const gap = liquid-vapor;
+      const changeL = (vapor*dm-dp)/(gap*L.slope);
+      const changeG = (liquid*dm-dp)/(gap*G.slope);
+      liquid *= Math.exp(changeL);
+      vapor *= Math.exp(changeG);
+      if (!(liquid>vapor && Number.isFinite(liquid+vapor))) break;
+    }
+    throw Error("Saturation did not converge at "+T+" K");
+  }
+
+  function stateAt(T,v,sat=saturation(T)) {
+    if (sat && v>=sat.l && v<=sat.g) {
+      const x = (v-sat.l)/(sat.g-sat.l);
+      return {
+        p:sat.p, x, gas:x*sat.g/v, liquid:(1-x)*sat.l/v,
+        phase:x===0?"Saturated liquid":x===1?"Saturated vapor":"Liquid–vapor mixture"
+      };
+    }
+    const p = eos(T,1/v).p;
+    if (!sat) return {p, liquid:0, single:true, phase:p>criticalP?"Supercritical fluid":"Gas"};
+    const liquid = v<sat.l;
+    return {p, liquid:Number(liquid), phase:liquid?"Subcooled liquid":"Superheated vapor"};
+  }
+
+  const series = (count,fn) => Array.from({length:count},(_,i)=>fn(i/(count-1)));
+  const envelope = series(850,f=>{
+    const T = Math.max(triple,criticalT-(criticalT-triple)*(1-f)**2);
+    return {T,...(f===1?{p:criticalP,l:1/criticalDensity,g:1/criticalDensity}:saturation(T))};
+  });
+  const liquidEdge = envelope.map(s=>[s.l,s.p]);
+  const vaporEdge = envelope.map(s=>[s.g,s.p]);
+  const dome = liquidEdge.concat(vaporEdge.slice(0,-1).reverse());
+  const satCurve = envelope.map(s=>[s.T,s.p]);
+  const fraction = (value,lo,hi) => Math.log(value/lo)/Math.log(hi/lo);
+  const geometric = (f,lo,hi) => lo*(hi/lo)**f;
+  const clamp = (value,lo,hi) => Math.max(lo,Math.min(hi,value));
+  const format = (value,digits=2) => value.toLocaleString("en-US",{maximumFractionDigits:digits});
+
+  const vMin=1/80, vMax=9, mMin=.25, mMax=4, steps=10000;
+  const volumeMin=1000*mMin*vMin, volumeMax=1000*mMax*vMax;
+  let liters=25, kg=1, drag=null;
+  const volumeBounds = () => [1000*kg*vMin,1000*kg*vMax];
+  const massBounds = () => [Math.max(mMin,liters/(1000*vMax)),Math.min(mMax,liters/(1000*vMin))];
+
+  function isotherm(T) {
+    const sat = saturation(T);
+    const points = series(200,f=>geometric(f,vMin,vMax));
+    if (sat) points.push(sat.l,sat.g);
+    return points.sort((a,b)=>a-b).map(v=>[v,stateAt(T,v,sat).p]);
+  }
+
+  const refs = [16,20,24,28,32,38].map(T=>({T,points:isotherm(T),p:stateAt(T,.55).p}));
+  const temperatures = series(281,f=>{
+    const T=14+28*f;
+    return {T,sat:saturation(T)};
+  });
+  // Resolve host theme colors through the computed color of a DOM element for canvas.
+  const probe=document.createElement("span");
+  probe.hidden=true;
+  root.append(probe);
+  function color(name,fallback) {
+    probe.style.color="var(--"+name+","+fallback+")";
+    return getComputedStyle(probe).color;
+  }
+
+  function chart(canvas,isPV,theme) {
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if (!w || !h) return null;
+    const ratio=window.devicePixelRatio||1;
+    canvas.width=Math.round(w*ratio);
+    canvas.height=Math.round(h*ratio);
+    const c=canvas.getContext("2d");
+    if (!c) return null;
+    c.scale(ratio,ratio);
+    c.font="12px system-ui";
+    const left=43,right=w-12,top=22,bottom=h-37;
+    const pMin=.03,pMax=420;
+    const x=v=>left+(right-left)*(isPV?fraction(v,.0115,10):(v-13)/30);
+    const y=p=>bottom-(bottom-top)*fraction(p,pMin,pMax);
+
+    function trace(points) {
+      c.beginPath();
+      points.forEach(([a,b],i)=>i?c.lineTo(x(a),y(b)):c.moveTo(x(a),y(b)));
+    }
+    function line(points,stroke,width=1,dash=[]) {
+      trace(points); c.strokeStyle=stroke; c.lineWidth=width;
+      c.setLineDash(dash); c.stroke(); c.setLineDash([]);
+    }
+    function dot(a,b,fill,radius) {
+      c.beginPath(); c.arc(x(a),y(b),radius,0,2*Math.PI); c.fillStyle=fill; c.fill();
+    }
+    function grid() {
+      c.fillStyle=theme.muted; c.textAlign="right";
+      for (const p of [.05,.1,.3,1,3,10,30,100,300]) {
+        c.beginPath(); c.moveTo(left,y(p)); c.lineTo(right,y(p));
+        c.strokeStyle=theme.line; c.lineWidth=1; c.stroke();
+        c.fillText(format(p),left-6,y(p)+4);
+      }
+      const ticks=isPV?(w<420?[.02,.1,1,8]:[.02,.05,.1,.3,1,3,8]):[14,20,26,32,38,42];
+      c.textAlign="center";
+      for (const n of ticks) {
+        c.beginPath(); c.moveTo(x(n),top); c.lineTo(x(n),bottom); c.stroke();
+        c.fillText(format(n),x(n),bottom+16);
+      }
+      c.strokeRect(left,top,right-left,bottom-top);
+      c.fillText(isPV?"v (m³/kg) · log":"T (K)",(left+right)/2,h-5);
+      c.textAlign="left"; c.fillText("P (bar) · log",3,13);
+      c.save(); c.beginPath(); c.rect(left,top,right-left,bottom-top); c.clip();
+    }
+    return {c,x,y,trace,line,dot,grid,pMin,pMax};
+  }
+
+  function graphs(T,v,s,theme) {
+    const a=chart(pv,true,theme);
+    if (a) {
+      a.trace(dome); a.c.closePath(); a.c.fillStyle=theme.blue; a.c.globalAlpha=.12;
+      a.c.fill(); a.c.globalAlpha=1;
+      a.grid();
+      for (const ref of refs) {
+        a.line(ref.points,theme.muted,1,[3,4]);
+        a.c.fillStyle=theme.muted; a.c.fillText(ref.T+" K",a.x(.55)+4,a.y(ref.p)-4);
+      }
+      a.line(liquidEdge,theme.blue,2); a.line(vaporEdge,theme.blue,2);
+      a.line([[v,a.pMin],[v,a.pMax]],theme.purple,1.5,[5,4]);
+      a.line(isotherm(T),theme.orange,2.2);
+      a.dot(1/criticalDensity,criticalP,theme.blue,4);
+      a.dot(v,s.p,theme.background,7); a.dot(v,s.p,theme.orange,5);
+      a.c.restore();
+    }
+    const b=chart(pt,false,theme);
+    if (b) {
+      b.grid(); b.line(satCurve,theme.blue,2.4);
+      b.line(temperatures.map(row=>[row.T,stateAt(row.T,v,row.sat).p]),theme.purple,1.6,[5,4]);
+      b.dot(criticalT,criticalP,theme.blue,4);
+      b.dot(T,s.p,theme.background,7); b.dot(T,s.p,theme.orange,5);
+      b.c.restore();
+    }
+  }
+
+  function render() {
+    const T=temperature.valueAsNumber, v=liters/(1000*kg), s=stateAt(T,v);
+    const [lo,hi]=massBounds();
+    volume.value=Math.round(steps*clamp(fraction(liters,...volumeBounds()),0,1));
+    mass.disabled=hi-lo<1e-10;
+    mass.value=mass.disabled?steps/2:Math.round(steps*clamp(fraction(kg,lo,hi),0,1));
+    for (const [input,value] of [[temperature,format(T)+" K"],[volume,format(liters)+" L"],[mass,format(kg,4)+" kg"]]) {
+      get(input.dataset.role+"-value").value=value;
+      input.setAttribute("aria-valuetext",value);
+    }
+    if (get("phase").textContent!==s.phase) get("phase").textContent=s.phase;
+    get("pressure").textContent=format(s.p,4)+" bar";
+    get("specific-volume").textContent=format(v,5)+" m³/kg";
+    get("density").textContent=format(1/v,3)+" kg/m³";
+    // Convert the plotted pressure from bar to pascals.
+    const z=s.p*1e5*v/(R*T);
+    get("z-label").textContent=s.x>0 && s.x<1?"Compressibility factor Z (mixture)":"Compressibility factor Z";
+    get("z-value").textContent=format(z,4);
+    get("quality").textContent=s.x===undefined?"—":format(100*s.x)+"%";
+    get("gas-volume").textContent=s.gas===undefined?"—":format(100*s.gas)+"%";
+
+    const y=103-76*fraction(liters,volumeMin,volumeMax);
+    const height=131-y, liquid=height*clamp(s.liquid,0,1);
+    get("upper").setAttribute("y",y);
+    get("upper").setAttribute("height",height-liquid);
+    get("upper").setAttribute("fill",s.single?"var(--purple)":"var(--blue)");
+    get("upper").setAttribute("opacity",s.single?".35":".19");
+    get("lower").setAttribute("y",131-liquid);
+    get("lower").setAttribute("height",liquid);
+    piston.setAttribute("transform","translate(0 "+y+")");
+
+    graphs(T,v,s,{
+      blue:color("blue","#126581"),orange:color("orange","#a6431f"),
+      purple:color("purple","#644592"),muted:color("muted","#496171"),
+      line:color("line","#d8e3eb"),background:color("background","#ffffff")
+    });
+  }
+
+  temperature.addEventListener("input",render);
+  volume.addEventListener("input",()=>{
+    liters=geometric(volume.valueAsNumber/steps,...volumeBounds());
+    render();
+  });
+  mass.addEventListener("input",()=>{
+    kg=geometric(mass.valueAsNumber/steps,...massBounds());
+    render();
+  });
+  root.querySelectorAll("[data-liters]").forEach(button=>button.addEventListener("click",()=>{
+    temperature.value=20.27;
+    liters=Number(button.dataset.liters);
+    kg=1;
+    render();
+  }));
+
+  function pointerY(event) {
+    return new DOMPoint(event.clientX,event.clientY).matrixTransform(cylinder.getScreenCTM().inverse()).y;
+  }
+  piston.addEventListener("pointerdown",event=>{
+    if (event.button!==0 || drag) return;
+    drag={id:event.pointerId,y:pointerY(event),fraction:fraction(liters,volumeMin,volumeMax)};
+    piston.setPointerCapture(event.pointerId);
+  });
+  piston.addEventListener("pointermove",event=>{
+    if (!drag || drag.id!==event.pointerId) return;
+    const f=clamp(drag.fraction+(drag.y-pointerY(event))/76,0,1);
+    liters=clamp(geometric(f,volumeMin,volumeMax),...volumeBounds());
+    render();
+  });
+  piston.addEventListener("lostpointercapture",()=>{drag=null;});
+
+  if (typeof ResizeObserver==="function") {
+    const resize=new ResizeObserver(render);
+    resize.observe(pv); resize.observe(pt);
+  } else {
+    window.addEventListener("resize",render);
+  }
+  render();
+})();
+</script>
+
+</main>
+</body>
+</html>
