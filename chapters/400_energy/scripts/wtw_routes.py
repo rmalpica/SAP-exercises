@@ -1,0 +1,292 @@
+"""Well-to-wake energy and CO2e of aviation energy routes (min-max boxes).
+
+Companion script for Chapter 4 (Energy carriers), Sec. "Well-to-Wheel and
+Well-to-Wake Assessments", of the lecture notes "Sustainable Aircraft
+Propulsion".
+
+Functional unit: 1 MJ of mechanical work at the drivetrain shaft.
+Every route is a chain of conversion steps. Each step efficiency or emission
+factor is given as a (low, high) range taken from the sources listed next to
+it; the script propagates the bounds and draws min-max boxes. No statistics
+are implied: a box only says "somewhere in here, for the sourced ranges".
+
+Segments
+  WtT (well-to-tank): energy entering the chain per MJ of carrier in the tank
+      [MJ/MJ] and upstream emissions per MJ of carrier [gCO2e/MJ].
+  TtW (tank-to-wake): carrier energy per MJ at the shaft [MJ/MJ] and in-flight
+      CO2 per MJ at the shaft [gCO2/MJ].
+  WtW (well-to-wake): energy entering the chain per MJ at the shaft
+      E_WtW = E_WtT * E_TtW, and G_WtW = (G_WtT + G_comb) * E_TtW,
+      where G_comb is the combustion CO2 per MJ of carrier.
+
+Energy entering the chain: grid electricity for the electric routes (battery,
+liquid hydrogen, e-SAF); crude oil or vegetable oil plus process energy for
+fossil kerosene and HEFA. Grid transmission losses are excluded, as in CE Delft.
+
+Carbon accounting: the CO2 released by burning any hydrocarbon fuel is counted
+in flight (TtW, about 73 g/MJ). For HEFA and e-SAF the carbon taken up from the
+atmosphere (by plants or by direct air capture) is booked as a negative WtT
+term, so that WtW equals the usual life-cycle value. Non-CO2 effects
+(contrails, NOx, water vapor) and embodied emissions of aircraft, batteries,
+tanks and plants are NOT included.
+
+Sources (keys refer to references.bib of the lecture notes)
+  [CED]   CE Delft (2025), Climate change impact analysis of electric aviation,
+          Report 240152 (CEDelft2025_ElectricAviationClimateImpact): step
+          efficiencies of the grid-to-shaft chains (Fig. gridtoshaft1).
+  [ch4]   Lecture notes, Ch. 4: electrolysis 55-70 % (LHV); liquefaction
+          10-13 kWh/kg = 30-40 % of LHV (doe2009compression); PtL 35-45 %
+          (grahn2022electrofuel); fossil jet WtW 85-89 gCO2e/MJ, 73 g/MJ in
+          flight (icao_corsia_lca, jing2022jetfuel).
+  [ch7]   Lecture notes, Ch. 7: gas-turbine fuel-to-shaft efficiency 0.30
+          (PW127 example); PEM cell efficiency 55.9 % LHV at 0.7 V.
+  [ch8]   Lecture notes, Ch. 8: Li-ion round trip 83-87 % (mongird2020storage);
+          500 kW motor at 95 %.
+  [AR5]   IPCC AR5 WGIII Annex III, Table A.III.2 (ipcc_ar5_annex3): onshore
+          wind life cycle 7 / 11 / 56 gCO2e/kWh (min / median / max).
+  [EMB]   Ember (2025), European Electricity Review 2025: EU electricity
+          generation 213 gCO2/kWh in 2024 (CO2 only).
+  [ICAO06] ICAO (2026), CORSIA Default Life Cycle Emissions Values for CORSIA
+          Eligible Fuels, ICAO document 06, 9th ed., Tables 2 and 9
+          (icao_corsia_default_2026).
+  [ANL]   Elgowainy et al. (2012), Life-cycle analysis of alternative aviation
+          fuels in GREET, ANL/ESD/12-8, doi:10.2172/1046913: petroleum recovery
+          98 % (p. 13), jet refining 91.1 % (p. 20), WTP fossil energy
+          0.18 MJ/MJ of jet (p. 41).
+  [JEC]   Prussi et al. (2020), JEC Well-to-Tank report v5, EUR 30269 EN,
+          doi:10.2760/959137, Fig. 132 (HVO min/max energy expended).
+"""
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+
+MJ_PER_KWH = 3.6
+G_COMB = 73.0  # gCO2 per MJ of hydrocarbon jet fuel burned [ch4]
+
+# ----------------------------------------------------------------------------
+# Step ranges (low, high). For efficiencies: (worst, best).
+# ----------------------------------------------------------------------------
+ETA_GT = (0.30, 0.40)          # fuel-to-shaft, gas turbine        [ch7], [CED]
+ETA_ELY = (0.55, 0.71)         # electrolysis, LHV                 [ch4], [CED]
+W_LIQ = (0.40, 0.46 / 1.73)    # liquefaction el. per MJ LH2       [ch4], [CED]
+ETA_H2_STORE = (0.99, 0.99)    # storage and refueling             [CED]
+ETA_PTL = (0.35, 0.48)         # electricity-to-e-SAF              [ch4], [CED]
+ETA_FC = (0.559, 0.65)         # fuel cell (cells only at 0.7 V / system) [ch7], [CED]
+ETA_MOT = (0.90, 0.95)         # motor and drive                   [CED], [ch8]
+ETA_BAT_LEG = (np.sqrt(0.83), 0.95)  # one leg (charge or discharge); round
+                               # trip 83 % [ch8] to 0.95^2 [CED]
+
+CI_WIND = (7.0 / MJ_PER_KWH, 56.0 / MJ_PER_KWH)  # gCO2e per MJ el.   [AR5]
+CI_WIND_MED = 11.0 / MJ_PER_KWH
+CI_GRID = (213.0 / MJ_PER_KWH, 213.0 / MJ_PER_KWH)  # gCO2 per MJ el. [EMB]
+
+# Fossil kerosene: WtW 85-89 gCO2e/MJ of which 73 in flight  [ch4]
+G_WTT_FOSSIL = (85.0 - G_COMB, 89.0 - G_COMB)
+# Energy in per MJ of jet fuel: crude recovery 98 % x refining 91.1 % (lower
+# bound) to 1 + 0.18 MJ of WTP fossil energy per MJ of jet (upper bound) [ANL]
+E_WTT_FOSSIL = (1 / (0.98 * 0.911), 1.18)
+# HEFA: life-cycle gCO2e/MJ, CORSIA default values over all HEFA feedstocks,
+# from 7.6 (jatropha, India) to 96.6 (palm oil, <85 % POME biogas captured,
+# Malaysia and Indonesia), core LCA + ILUC  [ICAO06]
+G_WTW_HEFA = (7.6, 96.6)
+# HEFA energy: proxy = HVO (renewable diesel from the same hydrotreating
+# process), total energy expended 0.16 (waste oil) to 2.52 (imported soybeans)
+# MJ per MJ of fuel, feedstock-energy basis  [JEC]
+E_WTT_HEFA = (1.16, 3.52)
+
+
+def rng(lo, hi):
+    return (min(lo, hi), max(lo, hi))
+
+
+def routes(ci_el, tag):
+    """Return {name: dict(E_wtt, G_wtt, E_ttw, G_ttw)} with (min, max) tuples
+    for the electric routes, given an electricity carbon intensity range."""
+    out = {}
+    # battery-electric
+    e_wtt = rng(1 / ETA_BAT_LEG[0], 1 / ETA_BAT_LEG[1])
+    e_ttw = rng(1 / (ETA_BAT_LEG[0] * ETA_MOT[0]), 1 / (ETA_BAT_LEG[1] * ETA_MOT[1]))
+    out["Battery-electric" + tag] = dict(
+        E_wtt=e_wtt, G_wtt=(ci_el[0] * e_wtt[0], ci_el[1] * e_wtt[1]),
+        E_ttw=e_ttw, G_ttw=(0.0, 0.0), comb=0.0)
+    # liquid hydrogen: electricity per MJ of LH2 in the tank
+    e_h2 = rng((1 / ETA_ELY[0] + W_LIQ[0]) / ETA_H2_STORE[0],
+               (1 / ETA_ELY[1] + W_LIQ[1]) / ETA_H2_STORE[1])
+    g_h2 = (ci_el[0] * e_h2[0], ci_el[1] * e_h2[1])
+    out["LH$_2$ fuel cell" + tag] = dict(
+        E_wtt=e_h2, G_wtt=g_h2,
+        E_ttw=rng(1 / (ETA_FC[0] * ETA_MOT[0]), 1 / (ETA_FC[1] * ETA_MOT[1])),
+        G_ttw=(0.0, 0.0), comb=0.0)
+    out["LH$_2$ gas turbine" + tag] = dict(
+        E_wtt=e_h2, G_wtt=g_h2,
+        E_ttw=rng(1 / ETA_GT[0], 1 / ETA_GT[1]), G_ttw=(0.0, 0.0), comb=0.0)
+    # e-SAF (PtL with DAC): uptake of 73 g/MJ booked upstream
+    e_ptl = rng(1 / ETA_PTL[0], 1 / ETA_PTL[1])
+    out["e-SAF gas turbine" + tag] = dict(
+        E_wtt=e_ptl,
+        G_wtt=(ci_el[0] * e_ptl[0] - G_COMB, ci_el[1] * e_ptl[1] - G_COMB),
+        E_ttw=rng(1 / ETA_GT[0], 1 / ETA_GT[1]),
+        G_ttw=(G_COMB / ETA_GT[1], G_COMB / ETA_GT[0]), comb=G_COMB)
+    return out
+
+
+def wtw(r):
+    """Well-to-wake bounds per MJ at the shaft (monotone in every input)."""
+    e = (r["E_wtt"][0] * r["E_ttw"][0], r["E_wtt"][1] * r["E_ttw"][1])
+    g_carrier = (r["G_wtt"][0] + r["comb"], r["G_wtt"][1] + r["comb"])
+    g = (g_carrier[0] * r["E_ttw"][0], g_carrier[1] * r["E_ttw"][1])
+    return e, g
+
+
+COLORS = {  # fixed order, one hue per route
+    "Fossil kerosene": "#4d4d4d",
+    "HEFA": "#008a17",
+    "e-SAF": "#6a4ce2",
+    "LH$_2$ gas turbine": "#f47230",
+    "LH$_2$ fuel cell": "#257de0",
+    "Battery-electric": "#00a888",
+}
+
+
+def all_routes():
+    """List of (route, variant, segment bounds). variant: '', 'wind', 'grid'."""
+    gt = rng(1 / ETA_GT[0], 1 / ETA_GT[1])
+    out = [("Fossil kerosene", "", dict(E_wtt=E_WTT_FOSSIL, G_wtt=G_WTT_FOSSIL,
+                                        E_ttw=gt, comb=G_COMB)),
+           ("HEFA", "", dict(E_wtt=E_WTT_HEFA,
+                             G_wtt=(G_WTW_HEFA[0] - G_COMB, G_WTW_HEFA[1] - G_COMB),
+                             E_ttw=gt, comb=G_COMB))]
+    for variant, ci in (("wind", CI_WIND), ("grid", CI_GRID)):
+        for name, r in routes(ci, "").items():
+            out.append((name.replace("e-SAF gas turbine", "e-SAF"), variant, r))
+    return out
+
+
+def ttw_emissions(r):
+    return (r["comb"] * r["E_ttw"][0], r["comb"] * r["E_ttw"][1])
+
+
+def box(ax, x, y, color, variant, min_h=0.0, alpha=0.35, z=1):
+    h = max(y[1] - y[0], min_h)
+    y0 = y[0] if y[1] - y[0] >= min_h else 0.5 * (y[0] + y[1]) - 0.5 * min_h
+    if variant == "grid":
+        ax.add_patch(Rectangle((x[0], y0), x[1] - x[0], h, fill=False,
+                               edgecolor=color, hatch="////", lw=1.0, ls="--",
+                               zorder=z))
+    else:
+        ax.add_patch(Rectangle((x[0], y0), x[1] - x[0], h, facecolor=color,
+                               alpha=alpha, edgecolor="none", zorder=z))
+        ax.add_patch(Rectangle((x[0], y0), x[1] - x[0], h, fill=False,
+                               edgecolor=color, lw=1.0, zorder=z))
+
+
+def main(outfile="wtw_routes.pdf"):
+    plt.rcParams.update({"font.size": 8, "axes.spines.top": False,
+                         "axes.spines.right": False})
+    fig = plt.figure(figsize=(6.5, 6.6))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.25], hspace=0.38, wspace=0.3)
+    ax_a, ax_b, ax_c = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), \
+        fig.add_subplot(gs[1, :])
+    data = all_routes()
+
+    rows = []
+    for name, variant, r in data:
+        e, g = wtw(r)
+        rows.append((name, variant, r["E_wtt"], r["G_wtt"], r["E_ttw"],
+                     ttw_emissions(r), e, g))
+    # draw the widest boxes first, so that small boxes stay visible on top
+    order = sorted(range(len(data)), key=lambda i: -np.log(rows[i][6][1] / rows[i][6][0])
+                   * np.log(max(rows[i][7][1], 1) / max(rows[i][7][0], 1)))
+    for z, i in enumerate(order):
+        name, variant, r = data[i]
+        c = COLORS[name]
+        alpha = 0.15 if name == "HEFA" else 0.35
+        # (a) well-to-tank, per MJ of carrier (same box for both LH2 routes)
+        if name != "LH$_2$ gas turbine":
+            box(ax_a, r["E_wtt"], r["G_wtt"], c, variant, min_h=2.0,
+                alpha=alpha, z=z + 1)
+        # (c) well-to-wake, per MJ at the shaft
+        box(ax_c, rows[i][6], rows[i][7], c, variant, alpha=alpha, z=z + 1)
+
+    # (b) tank-to-wake does not depend on how the carrier was produced
+    seen = set()
+    for name, variant, r in data:
+        key = (round(r["E_ttw"][0], 3), r["comb"])
+        if key in seen:
+            continue
+        seen.add(key)
+        box(ax_b, r["E_ttw"], ttw_emissions(r), COLORS[name], "", min_h=6.0)
+
+    # direct labels ---------------------------------------------------------
+    lab = dict(fontsize=7, va="center")
+    ax_b.text(2.92, 250, "any hydrocarbon fuel\n(kerosene, HEFA, e-SAF)\nin a gas turbine",
+              ha="center", va="bottom", fontsize=7)
+    ax_b.text(2.92, 14, "LH$_2$ gas turbine", ha="center", **lab)
+    ax_b.text(1.80, 14, "LH$_2$ fuel cell", ha="center", **lab)
+    ax_b.text(1.16, 30, "battery", ha="center", **lab)
+
+    ax_a.set(xlabel="energy in / energy in the tank [MJ/MJ]",
+             ylabel="gCO$_2$e per MJ in the tank",
+             title="(a) Well-to-tank", xlim=(0.9, 3.7), ylim=(-80, 145))
+    ax_a.axhline(0, color="0.6", lw=0.6)
+    ax_b.set(xlabel="energy in the tank / shaft work [MJ/MJ]",
+             ylabel="gCO$_2$ emitted in flight per MJ at the shaft",
+             title="(b) Tank-to-wake", xlim=(0.9, 3.6), ylim=(-10, 330))
+    ax_c.set(xscale="log", yscale="log", xlim=(1, 16), ylim=(1, 1000),
+             xlabel="energy in / shaft work [MJ/MJ]",
+             ylabel="gCO$_2$e per MJ at the shaft",
+             title="(c) Well-to-wake")
+    ax_c.set_xticks([1, 2, 3, 5, 10])
+    ax_c.set_xticklabels(["1", "2", "3", "5", "10"])
+    for ax in (ax_a, ax_b, ax_c):
+        ax.grid(alpha=0.3, lw=0.5, which="major")
+    ax_a.autoscale_view()
+    ax_a.relim()
+
+    # legend: routes (color) + variant (fill/hatch)
+    from matplotlib.patches import Patch
+    handles = [Patch(facecolor=c, alpha=0.5, edgecolor=c, label=n)
+               for n, c in COLORS.items()]
+    handles += [Patch(facecolor="0.6", alpha=0.35, edgecolor="0.3",
+                      label="wind electricity (electric routes)"),
+                Patch(fill=False, hatch="////", edgecolor="0.3", ls="--",
+                      label="EU grid mix 2024 (electric routes)")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=7,
+               frameon=False, bbox_to_anchor=(0.5, -0.06))
+    # direct labels (positions chosen by hand for the sourced ranges)
+    t = dict(fontsize=6.5, va="center", color="0.15")
+    for x, y, txt, ha in [
+            (1.40, 10, "battery (wind)", "left"), (1.40, 74, "battery (grid)", "left"),
+            (2.68, 7, "LH$_2$ FC (wind)", "right"), (2.68, 175, "LH$_2$ FC (grid)", "right"),
+            (2.68, 275, "fossil kerosene", "right"),
+            (5.6, 6.4, "LH$_2$ GT (wind)", "center"), (4.3, 500, "LH$_2$ GT (grid)", "right"),
+            (9.8, 12, "e-SAF (wind)", "left"), (9.8, 420, "e-SAF (grid)", "left"),
+            (12.3, 60, "HEFA", "left")]:
+        ax_c.text(x, y, txt, ha=ha, **t)
+    for x, y, txt, ha in [
+            (1.13, 30, "fossil", "center"), (1.04, 75, "battery", "right"),
+            (1.96, 122, "LH$_2$", "center"), (2.47, 104, "e-SAF", "center"),
+            (2.47, -76, "e-SAF", "center"), (3.45, 8, "HEFA", "right")]:
+        ax_a.text(x, y, txt, ha=ha, **t)
+    fig.savefig(outfile, bbox_inches="tight")
+    return rows
+
+
+if __name__ == "__main__":
+    # Check against CE Delft point values (grid electricity per MJ at shaft):
+    # battery 1.23, LH2 fuel cell 2.89, LH2 turbine 4.24, e-SAF 5.24.
+    ced = {
+        "battery": 1 / (0.95 * 0.95 * 0.90),
+        "LH2 FC": (1 / 0.71 + 0.46 / 1.73) / 0.99 / (0.65 * 0.90),
+        "LH2 GT": (1 / 0.71 + 0.46 / 1.73) / 0.99 / 0.40,
+        "e-SAF": 1 / 0.48 / 0.40,
+    }
+    for k, v in ced.items():
+        print(f"CE Delft check {k:8s}: {v:.2f} MJ_el / MJ_shaft")
+    rows = main()
+    print(f"{'route':22s}{'var':5s}{'E_WtT':>12s}{'G_WtT':>14s}{'E_TtW':>12s}"
+          f"{'G_TtW':>14s}{'E_WtW':>12s}{'G_WtW':>14s}")
+    for n, v, *b in rows:
+        print(f"{n:22s}{v:5s}" + "".join(f"{lo:7.2f}-{hi:<6.2f}" if abs(hi) < 10
+                                          else f"{lo:7.0f}-{hi:<6.0f}" for lo, hi in b))
