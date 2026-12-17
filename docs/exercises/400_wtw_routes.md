@@ -49,7 +49,7 @@ Every step efficiency or emission factor is a range (low, high). Every output is
 
 1. Run the script and check that the CE Delft totals (1.23, 2.89, 4.24 and 5.24 MJ of electricity per MJ at the shaft) are reproduced within rounding.
 2. Find the electricity carbon intensity at which e-SAF has the same well-to-wake emissions as fossil kerosene. Do the same for liquid hydrogen in a gas turbine and in a fuel cell.
-3. Replace the EU 2024 grid value with the carbon intensity of your own country. Which routes change side with respect to fossil kerosene?
+3. Replace the EU 2025 grid value (Ember, 211 gCO₂e/kWh) with the carbon intensity of your own country. Which routes change side with respect to fossil kerosene?
 4. Narrow the HEFA range to one feedstock (for example used cooking oil, 13.9 gCO₂e/MJ, or palm oil without methane capture, 96.6 gCO₂e/MJ). How much of the HEFA box is due to the feedstock choice?
 5. Panel (c) is per MJ at the shaft. Discuss why a per passenger-kilometer comparison would penalize batteries and hydrogen, and which data you would need to make it.
 

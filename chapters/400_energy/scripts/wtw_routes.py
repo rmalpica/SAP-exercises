@@ -21,7 +21,10 @@ Segments
 
 Energy entering the chain: grid electricity for the electric routes (battery,
 liquid hydrogen, e-SAF); crude oil or vegetable oil plus process energy for
-fossil kerosene and HEFA. Grid transmission losses are excluded, as in CE Delft.
+fossil kerosene and HEFA (JEC "total energy expended", feedstock included).
+
+Note: the direct labels of panels (a) and (c) are placed by hand for the
+default ranges. If you change the inputs, move or remove them. Grid transmission losses are excluded, as in CE Delft.
 
 Carbon accounting: the CO2 released by burning any hydrocarbon fuel is counted
 in flight (TtW, about 73 g/MJ). For HEFA and e-SAF the carbon taken up from the
@@ -44,17 +47,17 @@ Sources (keys refer to references.bib of the lecture notes)
           500 kW motor at 95 %.
   [AR5]   IPCC AR5 WGIII Annex III, Table A.III.2 (ipcc_ar5_annex3): onshore
           wind life cycle 7 / 11 / 56 gCO2e/kWh (min / median / max).
-  [EMB]   Ember (2025), European Electricity Review 2025: EU electricity
-          generation 213 gCO2/kWh in 2024 (CO2 only).
+  [EMB]   Ember, Yearly electricity data (release of 1 Dec 2026): EU-27 total
+          generation, 2025, emissions intensity 210.8 gCO2e/kWh. Ember's
+          methodology aims at full life-cycle emissions (all gases, GWP100),
+          the same basis as [AR5].
   [ICAO06] ICAO (2026), CORSIA Default Life Cycle Emissions Values for CORSIA
           Eligible Fuels, ICAO document 06, 9th ed., Tables 2 and 9
           (icao_corsia_default_2026).
-  [ANL]   Elgowainy et al. (2012), Life-cycle analysis of alternative aviation
-          fuels in GREET, ANL/ESD/12-8, doi:10.2172/1046913: petroleum recovery
-          98 % (p. 13), jet refining 91.1 % (p. 20), WTP fossil energy
-          0.18 MJ/MJ of jet (p. 41).
   [JEC]   Prussi et al. (2020), JEC Well-to-Tank report v5, EUR 30269 EN,
-          doi:10.2760/959137, Fig. 132 (HVO min/max energy expended).
+          doi:10.2760/959137, Fig. 132: total energy expended (min-max), diesel
+          0.26-0.32 and HVO 0.16-2.52 MJ per MJ of fuel. The JEC study covers
+          road fuels; diesel and HVO are used as proxies for kerosene and HEFA.
 """
 
 import numpy as np
@@ -79,13 +82,13 @@ ETA_BAT_LEG = (np.sqrt(0.83), 0.95)  # one leg (charge or discharge); round
 
 CI_WIND = (7.0 / MJ_PER_KWH, 56.0 / MJ_PER_KWH)  # gCO2e per MJ el.   [AR5]
 CI_WIND_MED = 11.0 / MJ_PER_KWH
-CI_GRID = (213.0 / MJ_PER_KWH, 213.0 / MJ_PER_KWH)  # gCO2 per MJ el. [EMB]
+CI_GRID = (210.8 / MJ_PER_KWH, 210.8 / MJ_PER_KWH)  # gCO2e per MJ el. [EMB]
 
 # Fossil kerosene: WtW 85-89 gCO2e/MJ of which 73 in flight  [ch4]
 G_WTT_FOSSIL = (85.0 - G_COMB, 89.0 - G_COMB)
-# Energy in per MJ of jet fuel: crude recovery 98 % x refining 91.1 % (lower
-# bound) to 1 + 0.18 MJ of WTP fossil energy per MJ of jet (upper bound) [ANL]
-E_WTT_FOSSIL = (1 / (0.98 * 0.911), 1.18)
+# Energy in per MJ of fuel = 1 + total energy expended (feedstock basis).
+# Proxy: JEC crude-oil diesel pathway (COD1), 0.26-0.32 MJ/MJ  [JEC]
+E_WTT_FOSSIL = (1.26, 1.32)
 # HEFA: life-cycle gCO2e/MJ, CORSIA default values over all HEFA feedstocks,
 # from 7.6 (jatropha, India) to 96.6 (palm oil, <85 % POME biogas captured,
 # Malaysia and Indonesia), core LCA + ILUC  [ICAO06]
@@ -251,7 +254,7 @@ def main(outfile="wtw_routes.pdf"):
     handles += [Patch(facecolor="0.6", alpha=0.35, edgecolor="0.3",
                       label="wind electricity (electric routes)"),
                 Patch(fill=False, hatch="////", edgecolor="0.3", ls="--",
-                      label="EU grid mix 2024 (electric routes)")]
+                      label="EU grid mix 2025 (electric routes)")]
     fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=7,
                frameon=False, bbox_to_anchor=(0.5, -0.06))
     # direct labels (positions chosen by hand for the sourced ranges)
@@ -265,7 +268,7 @@ def main(outfile="wtw_routes.pdf"):
             (12.3, 60, "HEFA", "left")]:
         ax_c.text(x, y, txt, ha=ha, **t)
     for x, y, txt, ha in [
-            (1.13, 30, "fossil", "center"), (1.04, 75, "battery", "right"),
+            (1.29, 30, "fossil", "center"), (1.04, 75, "battery", "right"),
             (1.96, 122, "LH$_2$", "center"), (2.47, 104, "e-SAF", "center"),
             (2.47, -76, "e-SAF", "center"), (3.45, 8, "HEFA", "right")]:
         ax_a.text(x, y, txt, ha=ha, **t)
