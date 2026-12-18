@@ -4,7 +4,10 @@ Companion script for Chapter 4 (Energy carriers), Sec. "Well-to-Wheel and
 Well-to-Wake Assessments", of the lecture notes "Sustainable Aircraft
 Propulsion".
 
-Functional unit: 1 MJ of mechanical work at the drivetrain shaft.
+Functional units: 1 MJ of mechanical work at the drivetrain shaft (Fig. 4.15,
+main()) and 1 passenger-km (Fig. 4.16, main_pkm()). Per passenger-km, the
+well-to-tank values are multiplied by the aircraft energy intensity, i.e. the
+MJ taken from the tank per passenger-km (see E_TANK_PKM_DATA).
 Every route is a chain of conversion steps. Each step efficiency or emission
 factor is given as a (low, high) range taken from the sources listed next to
 it; the script propagates the bounds and draws min-max boxes. No statistics
@@ -97,6 +100,54 @@ G_WTW_HEFA = (7.6, 96.6)
 # process), total energy expended 0.16 (waste oil) to 2.52 (imported soybeans)
 # MJ per MJ of fuel, feedstock-energy basis  [JEC]
 E_WTT_HEFA = (1.16, 3.52)
+
+# ----------------------------------------------------------------------------
+# Aircraft energy intensity: MJ taken from the tank per passenger-km.
+# It contains the drivetrain efficiency and the mass and drag of the aircraft.
+# All values are converted to an 85 % load factor (as in [CED]): values per
+# available seat (ICCT: every seat filled; FlyZero: per seat nautical mile)
+# are divided by 0.85; MJ/ASNM are divided by 1.852 km/nmi.
+# Regional and narrow-body aircraft, missions of 400-1,600 km.
+#   [CED]  CE Delft (2025), Tables 6 and 9: 800 km, 85 % occupancy.
+#   [ICCT22] Mukhopadhaya and Rutherford (2022), ICCT, Tables 6-7: today's
+#          technology; ATR 72 and LH2 turboprop at 400 and 750 km, A320neo and
+#          LH2 narrow-body at 1,500 km; LH2 tank gravimetric index 0.2 / 0.35.
+#   [FZ]   ATI FlyZero (2022), FZO-AIN-REP-0007, typical missions: ATR72-600
+#          and FZR-1E (fuel cell) at 375 nmi, A320neo and FZN-1E (LH2 turbofan)
+#          at 850 nmi; concepts with 2030s technology.
+#   [ICCT23] Mukhopadhaya (2023), ICCT: ATR 72, LH2 fuel-cell retrofit (58
+#          seats instead of 78) and LH2 combustion retrofit, 400 and 700 km.
+# ----------------------------------------------------------------------------
+LF = 0.85
+NMI = 1.852
+E_TANK_PKM_DATA = {
+    "drop-in": [  # kerosene, HEFA and e-SAF in today's aircraft
+        ("CED A320neo 800 km", 0.99),
+        ("ICCT22 ATR 72 400 km", 0.96 / LF), ("ICCT22 ATR 72 750 km", 0.89 / LF),
+        ("ICCT22 A320neo 1500 km", 0.78 / LF),
+        ("FZ ATR72-600 375 nmi", 1.92 / NMI / LF),
+        ("FZ A320neo 850 nmi", 1.17 / NMI / LF),
+        ("ICCT23 ATR 72 400 km", 0.86 / LF), ("ICCT23 ATR 72 700 km", 0.80 / LF)],
+    "LH$_2$ gas turbine": [
+        ("CED FZN-1E 800 km", 0.64),
+        ("ICCT22 turboprop GI 0.2 400 km", 1.15 / LF),
+        ("ICCT22 turboprop GI 0.35 400 km", 1.03 / LF),
+        ("ICCT22 turboprop GI 0.2 750 km", 1.06 / LF),
+        ("ICCT22 turboprop GI 0.35 750 km", 0.97 / LF),
+        ("ICCT22 narrow-body GI 0.2 1500 km", 1.06 / LF),
+        ("ICCT22 narrow-body GI 0.35 1500 km", 0.88 / LF),
+        ("FZ FZN-1E 850 nmi", 0.92 / NMI / LF),
+        ("ICCT23 LH2 combustion 400 km", 0.96 / LF),
+        ("ICCT23 LH2 combustion 700 km", 0.90 / LF)],
+    "LH$_2$ fuel cell": [
+        ("CED FZR-1E 800 km", 1.27),
+        ("FZ FZR-1E 375 nmi", 2.01 / NMI / LF),
+        ("ICCT23 LH2 fuel cell 400 km", 0.54 / LF),
+        ("ICCT23 LH2 fuel cell 700 km", 0.53 / LF)],
+    "Battery-electric": [("CED E9X 800 km", 0.70)],
+}
+E_TANK_PKM = {k: (min(v for _, v in d), max(v for _, v in d))
+              for k, d in E_TANK_PKM_DATA.items()}
 
 
 def rng(lo, hi):
@@ -276,6 +327,70 @@ def main(outfile="wtw_routes.pdf"):
     return rows
 
 
+def per_pkm():
+    """Well-to-wake energy [MJ/pkm] and emissions [gCO2e/pkm] bounds:
+    E = E_WtT * e_tank, G = (G_WtT + G_comb) * e_tank."""
+    out = []
+    for name, variant, r in all_routes():
+        key = name if name in E_TANK_PKM else "drop-in"
+        e_t = E_TANK_PKM[key]
+        e = (r["E_wtt"][0] * e_t[0], r["E_wtt"][1] * e_t[1])
+        g = ((r["G_wtt"][0] + r["comb"]) * e_t[0], (r["G_wtt"][1] + r["comb"]) * e_t[1])
+        out.append((name, variant, e_t, e, g))
+    return out
+
+
+def main_pkm(outfile="wtw_routes_pkm.pdf"):
+    """Two panels: electric routes with wind (a) and EU-grid (b) electricity;
+    fossil kerosene and HEFA are repeated in both as references."""
+    from matplotlib.patches import Patch
+    plt.rcParams.update({"font.size": 8, "axes.spines.top": False,
+                         "axes.spines.right": False})
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.6), sharey=True)
+    rows = per_pkm()
+    for ax, panel, title in zip(axes, ("wind", "grid"),
+                                ("(a) wind electricity", "(b) EU grid mix 2025")):
+        sel = [r for r in rows if r[1] in ("", panel)]
+        area = [np.log(e[1] / e[0] + 1e-9) * np.log(max(g[1], 1) / max(g[0], 1))
+                for *_x, e, g in sel]
+        for z, i in enumerate(np.argsort(area)[::-1]):
+            name, _, _, e, g = sel[i]
+            box(ax, e, g, COLORS[name], "", alpha=0.15 if name == "HEFA" else 0.35,
+                z=z + 1)
+        ax.set(xscale="log", yscale="log", xlim=(0.5, 12), ylim=(1, 1000),
+               xlabel="energy in / passenger-km [MJ/pkm]", title=title)
+        ax.set_xticks([0.5, 1, 2, 5, 10])
+        ax.set_xticklabels(["0.5", "1", "2", "5", "10"])
+        ax.grid(alpha=0.3, lw=0.5)
+        for xy, xyt, txt in PKM_LABELS[panel]:
+            ax.annotate(txt, xy=xy, xytext=xyt, fontsize=6.5, color="0.15",
+                        ha="center", va="center",
+                        arrowprops=dict(arrowstyle="-", lw=0.5, color="0.4"))
+    axes[0].set_ylabel("gCO$_2$e per passenger-km")
+    handles = [Patch(facecolor=c, alpha=0.5, edgecolor=c, label=n)
+               for n, c in COLORS.items()]
+    fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=7,
+               frameon=False, bbox_to_anchor=(0.5, -0.12))
+    fig.savefig(outfile, bbox_inches="tight")
+    return rows
+
+
+# Direct labels (box point, text position, text), placed by hand for the
+# default ranges. If you change the inputs, move or remove them.
+PKM_LABELS = {
+    "wind": [((0.94, 90), (0.66, 250), "fossil\nkerosene"),
+             ((4.29, 40), (7.0, 70), "HEFA"),
+             ((0.74, 3), (0.62, 1.8), "battery"),
+             ((1.0, 25), (0.7, 35), "LH$_2$ FC\nand GT"),
+             ((3.48, 8), (6.5, 6), "e-SAF")],
+    "grid": [((0.94, 66), (0.7, 15), "fossil\nkerosene"),
+             ((4.29, 40), (7.0, 70), "HEFA"),
+             ((0.74, 44), (0.6, 44), "battery"),
+             ((1.3, 175), (0.9, 420), "LH$_2$ FC\nand GT"),
+             ((3.48, 150), (6.5, 300), "e-SAF")],
+}
+
+
 if __name__ == "__main__":
     # Check against CE Delft point values (grid electricity per MJ at shaft):
     # battery 1.23, LH2 fuel cell 2.89, LH2 turbine 4.24, e-SAF 5.24.
@@ -287,6 +402,10 @@ if __name__ == "__main__":
     }
     for k, v in ced.items():
         print(f"CE Delft check {k:8s}: {v:.2f} MJ_el / MJ_shaft")
+    rows_pkm = main_pkm()
+    print("\nper passenger-km  (e_tank [MJ/pkm], E_WtW [MJ/pkm], G_WtW [gCO2e/pkm])")
+    for n, v, et, e, g in rows_pkm:
+        print(f"{n:22s}{v:5s}" + "".join(f"{lo:8.2f}-{hi:<7.2f}" for lo, hi in (et, e, g)))
     rows = main()
     print(f"{'route':22s}{'var':5s}{'E_WtT':>12s}{'G_WtT':>14s}{'E_TtW':>12s}"
           f"{'G_TtW':>14s}{'E_WtW':>12s}{'G_WtW':>14s}")
